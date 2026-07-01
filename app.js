@@ -6,6 +6,7 @@
 
   /** @type {Array<{category:string, sub:string, text:string, answers:string[]}>} */
   let questions = loadQuestions();
+  saveQuestions();
 
   // ---- quiz state ----
   let currentCategory = "__ALL__";
@@ -16,12 +17,22 @@
   let checked = false;    // has the current question been checked/revealed already
 
   // ---------------- storage ----------------
+  function questionKey(q) {
+    return `${q.category}||${q.sub || ""}||${q.text}`;
+  }
+
   function loadQuestions() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) return parsed;
+        if (Array.isArray(parsed) && parsed.length) {
+          // Merge in any newly shipped default questions (e.g. from added notes)
+          // that aren't present yet, without touching the user's own edits/additions.
+          const existingKeys = new Set(parsed.map(questionKey));
+          const newOnes = DEFAULT_QUESTIONS.filter((q) => !existingKeys.has(questionKey(q))).map(cloneQ);
+          return parsed.concat(newOnes);
+        }
       }
     } catch (e) { /* ignore corrupt storage */ }
     return DEFAULT_QUESTIONS.map(cloneQ);
